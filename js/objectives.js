@@ -39,6 +39,10 @@
   const META_RESULT_KINDS = [
     { field: 'reservas', match: /compra|reserva/ },
     { field: 'forms', match: /cliente.*potencial|formulario|lead/ },
+    // Una campana de visitas al perfil busca seguidores, no reservas. Su objetivo en Meta es el heredado
+    // LINK_CLICKS («Tráfico»), que cae en el cuadro de Reservas y lo ensucia con una campana de cero reservas:
+    // lo que mide es notoriedad, asi que va a Branding. Sus resultados no se suman como reservas ni formularios.
+    { field: 'branding', match: /visita.*perfil/ },
   ];
   // Reservas de la hoja cuya campana no aparece en Meta (nombre distinto): se suman en una sola fila del mes.
   const UNMATCHED_RESERVATIONS = 'Reservas de la hoja sin campaña en Meta';
@@ -494,6 +498,7 @@
       const resultKind = META_RESULT_KINDS.find(kind => kind.match.test(normalizeHeader(resultType)))?.field || null;
       const objective = resultKind === 'reservas' ? 'Reservas'
         : resultKind === 'forms' ? 'Formularios'
+        : resultKind === 'branding' ? 'Branding'
         : metaGroup(metaObjective || sheetObjective);
       const days = items.filter(active).map(row => row.day).sort();
       const status = recent(days[days.length - 1]) ? 'Activa' : 'Finalizada';

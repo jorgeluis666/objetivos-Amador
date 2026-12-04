@@ -22,4 +22,20 @@ for (const change of [{source: 'export'}, {through: ''}, {through: '2026-12-01'}
   assert.equal(metaCoverageDay({...meta, ...change}, '2026-11-20'), '2026-11-20');
 }
 assert.equal(metaToMonth({...meta, source: 'export'}, null).lastDataDay, 20);
-console.log('OK: Nexus coverage, zero activity days, unchanged totals and invalid dates');
+
+// Una campana de visitas al perfil va a Branding y no al cuadro de Reservas: su objetivo en Meta es el heredado
+// «Tráfico», que caeria en Reservas y lo ensuciaria con una campana de cero reservas.
+const perfil = { source: 'nexus', year: 2026, month: 12, through: '2026-12-04', capturedAt: '2026-12-04T06:00:02-05:00',
+  columns: ['day', 'campaign', 'adSet', 'ad', 'objective', 'resultType', 'spend', 'impressions', 'results', 'messages', 'purchases'],
+  rows: [['2026-12-01', 'Tráfico al perfil IG - Seguidores | Nov 2026', 'Lima', 'Seguidores', 'Tráfico', 'Visitas al perfil', 14.9, 1500, 0, 0, 0]] };
+const mesPerfil = metaToMonth(perfil, null);
+assert.equal(mesPerfil.campaigns.length, 1);
+assert.equal(mesPerfil.campaigns[0].objective, 'Branding');
+assert.equal(mesPerfil.campaigns[0].ads[0].objective, 'Branding');
+assert.equal(mesPerfil.spendBreakdown.branding, 14.9);
+assert.equal(mesPerfil.campaigns[0].forms, null);
+// Y una de compras sigue siendo Reservas.
+const compras = { ...perfil, rows: [['2026-12-01', 'Reservas Web Almuerzos', 'P. Caliente', 'Video 1', 'Tráfico', 'Compras en el sitio web', 20, 900, 2, 0, 2]] };
+assert.equal(metaToMonth(compras, null).campaigns[0].objective, 'Reservas');
+
+console.log('OK: Nexus coverage, zero activity days, unchanged totals, invalid dates and profile-visit branding');
