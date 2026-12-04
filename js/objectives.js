@@ -913,10 +913,20 @@
   }
   // Pildora de la barra superior como Royal Baby. El corte de los datos ("1-12 Octubre 2026"), la ultima lectura y
   // el aviso van en el detalle que abre la pildora.
+  // Mes en curso o anterior cuyo archivo de Meta el barrido no pudo leer. El tablero lo muestra sin gasto, asi que
+  // tiene que decirse en la pildora: con «Sincronizado» nadie mira el detalle y un mes en cero pasa por real
+  // (Noviembre de 2026 estuvo nueve dias asi).
+  function metaFailedMonth() {
+    return (state.meta?.months || [])
+      .filter(item => item.error && liveMonths().some(live => live.year === item.year && live.index === item.month - 1))
+      .pop() || null;
+  }
   function statusLabel() {
     if (!state.data) return state.error ? 'No se pudieron cargar los datos' : 'cargando…';
     if (state.error || state.metaError) return `Sin conexión con ${offlineSources()}`;
     if (!state.lastSync) return 'Aún no sincronizado';
+    const failed = metaFailedMonth();
+    if (failed) return `${failed.name} sin datos de Meta`;
     return `Sincronizado · ${relativeTime(state.lastSync)}`;
   }
   // ok verde; cargando ambar con el punto latiendo (un texto de paso: primera lectura o Actualizar); aviso ambar
@@ -925,8 +935,7 @@
   function statusTone(text) {
     if (text || (!state.data && !state.error)) return 'loading';
     if (!state.data || state.error || state.metaError) return 'err';
-    const metaFailed = (state.meta?.months || []).some(item => item.error && liveMonths().some(live => live.year === item.year && live.index === item.month - 1));
-    return !state.lastSync || metaFailed ? 'warn' : 'ok';
+    return !state.lastSync || metaFailedMonth() ? 'warn' : 'ok';
   }
   function updateStatusLabel(text) {
     const label = document.getElementById('topbar-status');
@@ -965,7 +974,7 @@
     const errors = [state.metaError && `Meta: ${state.metaError}`, state.error && `Google Sheets: ${state.error}`].filter(Boolean);
     const metaMonth = month?.meta;
     // Descarga del mes en curso o del anterior que el barrido no pudo leer (otro informe, columnas faltantes).
-    const metaFailed = (state.meta?.months || []).filter(item => item.error && liveMonths().some(live => live.year === item.year && live.index === item.month - 1)).pop();
+    const metaFailed = metaFailedMonth();
     let message = '';
     if (errors.length) message = `Sin conexión con ${offlineSources()} (${errors.join('; ')}). Se muestran los últimos datos leídos.`;
     else if (!state.lastSync) message = 'Copia guardada en el tablero: todavía no llegó la lectura en vivo.';

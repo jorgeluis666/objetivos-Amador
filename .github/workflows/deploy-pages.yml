@@ -34,6 +34,9 @@ jobs:
       - name: Verificar cobertura de datos sin actividad
         run: node scripts/test-data-coverage.cjs
 
+      - name: Verificar las reglas del barrido de Meta
+        run: node scripts/test-barrido-nexus.cjs
+
       - name: Build y cifrado
         env:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
