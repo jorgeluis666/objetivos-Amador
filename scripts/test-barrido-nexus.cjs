@@ -35,11 +35,13 @@ function hoja(filas, mes = '2026-11', hasta = '2026-11-30') {
 const reserva = fila({ level: 'ad', day: '2026-11-20', id: '120249175577730145', name: 'Video 1',
   campaign: 'Reservas Web Almuerzos', adset: 'P. Caliente', spend: 66.68, impressions: 8738, inline_link_clicks: 87,
   reach: 5330, objective: 'OUTCOME_SALES', result_type: 'actions:offsite_conversion.fb_pixel_purchase',
-  results: 1, messages: 15, purchases: 1 });
+  results: 1, messages: 15, purchases: 1, preview: 'https://fb.me/1XqcFP4b3L3giGY' });
 // La campana de seguidores de IG: Meta no cuenta «results» para las visitas al perfil y Nexus deja la celda vacia.
+// Ademas es anterior a los «OUTCOME_*», asi que su objetivo llega como el heredado LINK_CLICKS.
 const perfil = fila({ level: 'ad', day: '2026-11-25', id: '120249593288000145', name: 'Seguidores',
   campaign: 'Tráfico al perfil IG - Seguidores | Nov 2026', adset: 'Lima', spend: 14.9, impressions: 1500,
-  inline_link_clicks: 20, reach: 1200, objective: 'OUTCOME_TRAFFIC', result_type: 'profile_visit_view' });
+  inline_link_clicks: 20, reach: 1200, objective: 'LINK_CLICKS', result_type: 'profile_visit_view',
+  preview: 'ver en Meta' });
 
 // 1. Antes, esa sola fila lanzaba «Métrica Nexus no disponible: results.» y se perdian los 30 dias del mes.
 const mes = nexusMonth_(hoja([reserva, perfil]), '2026-11');
@@ -51,6 +53,13 @@ assert.equal(mes.rows[1][columna('messages')], 0);
 assert.equal(mes.rows[1][columna('spend')], 14.9);
 assert.equal(mes.rows[1][columna('resultType')], 'Visitas al perfil');
 assert.equal(mes.rows[0][columna('results')], 1);
+
+// 1b. El objetivo heredado se traduce (si no, el tablero arma un cuadro llamado «LINK_CLICKS») y el enlace de
+// vista previa viaja hasta el modulo Anuncios; lo que no sea una URL no pasa.
+assert.equal(mes.rows[1][columna('objective')], 'Tráfico');
+assert.equal(mes.rows[0][columna('objective')], 'Ventas');
+assert.equal(mes.rows[0][columna('preview')], 'https://fb.me/1XqcFP4b3L3giGY');
+assert.equal(mes.rows[1][columna('preview')], '');
 
 // 2. El gasto, las impresiones y el alcance siguen siendo obligatorios: en cero se leerian como una caida real.
 for (const vacia of ['spend', 'impressions', 'reach']) {

@@ -18,7 +18,7 @@ const SNAPSHOT_PROPERTY = 'SNAPSHOT_FILE_ID';
 const SNAPSHOT_NAME = 'Amador - barrido del tablero.json';
 // Subirla al cambiar aggregateRaw_, nexusMonth_, toDay_, toNumber_, RAW_COLUMNS, OUTPUT_COLUMNS o TIMEZONE: los
 // meses guardados con otra version se vuelven a leer aunque su archivo no haya cambiado.
-const SWEEP_VERSION = 4;
+const SWEEP_VERSION = 5;
 const MANUAL_THROTTLE_MS = 60 * 1000;
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const MONTH_PATTERNS = [
@@ -613,6 +613,17 @@ const NEXUS_OBJETIVOS = {
   OUTCOME_ENGAGEMENT: 'Interacción',
   OUTCOME_AWARENESS: 'Reconocimiento',
   OUTCOME_APP_PROMOTION: 'Promoción de la aplicación',
+  // Una campana creada antes de los «OUTCOME_*» conserva su objetivo heredado («Tráfico al perfil IG - Seguidores»
+  // llega como LINK_CLICKS). Sin traducir, el tablero no la reconoce y le arma un cuadro con el nombre crudo.
+  LINK_CLICKS: 'Tráfico',
+  CONVERSIONS: 'Conversiones',
+  POST_ENGAGEMENT: 'Interacción',
+  MESSAGES: 'Mensajes',
+  LEAD_GENERATION: 'Clientes potenciales',
+  PRODUCT_CATALOG_SALES: 'Ventas',
+  BRAND_AWARENESS: 'Reconocimiento',
+  REACH: 'Alcance',
+  VIDEO_VIEWS: 'Reproducciones de video',
 };
 const NEXUS_RESULTADOS = {
   'actions:offsite_conversion.fb_pixel_purchase': 'Compras en el sitio web',
@@ -676,7 +687,9 @@ function nexusMonth_(spreadsheet, month) {
       day: row.day, campaign: row.campaign, adSet: row.adset, ad: row.name,
       objective: NEXUS_OBJETIVOS[row.objective] || row.objective,
       resultType: NEXUS_RESULTADOS[row.result_type] || row.result_type,
-      preview: '',
+      // Nexus trae el enlace de vista previa del anuncio (fb.me/...), igual que la descarga: sin el, el modulo
+      // Anuncios se queda sin «Vista previa» en los meses que salen de esta pestana.
+      preview: /^https:\/\//.test(String(row.preview || '').trim()) ? String(row.preview).trim() : '',
     };
     SUM_FIELDS.forEach(field => { out[field] = numeric(field === 'clicks' ? 'inline_link_clicks' : field); });
     rows.push(OUTPUT_COLUMNS.map(field => out[field]));
