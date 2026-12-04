@@ -44,7 +44,19 @@ jobs:
           TP_DATA_ENDPOINT: ${{ secrets.TP_DATA_ENDPOINT }}
           DATA_ENDPOINT: ${{ secrets.DATA_ENDPOINT }}
         run: node scripts/export-native-report.cjs
+      # Los lunes y el dia 1 el exportador dice «No reports due» y no escribe nada: eso no es un fallo, pero la
+      # subida con if-no-files-found: error pintaba el workflow en rojo todos los dias y tapaba los fallos de verdad.
+      - name: Ver si se genero un PDF
+        id: salida
+        run: |
+          if ls native-report-output/*.encrypted.json >/dev/null 2>&1; then
+            echo "hay=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay=0" >> "$GITHUB_OUTPUT"
+            echo "::notice::No tocaba reporte en esta corrida: no se genero ningun PDF."
+          fi
       - name: Guardar PDF de verificación
+        if: steps.salida.outputs.hay == '1'
         uses: actions/upload-artifact@v4
         with:
           name: pdf-original

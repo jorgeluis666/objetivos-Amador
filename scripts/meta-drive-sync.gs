@@ -18,7 +18,7 @@ const SNAPSHOT_PROPERTY = 'SNAPSHOT_FILE_ID';
 const SNAPSHOT_NAME = 'Amador - barrido del tablero.json';
 // Subirla al cambiar aggregateRaw_, nexusMonth_, toDay_, toNumber_, RAW_COLUMNS, OUTPUT_COLUMNS o TIMEZONE: los
 // meses guardados con otra version se vuelven a leer aunque su archivo no haya cambiado.
-const SWEEP_VERSION = 3;
+const SWEEP_VERSION = 5;
 const MANUAL_THROTTLE_MS = 60 * 1000;
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const MONTH_PATTERNS = [
@@ -395,7 +395,12 @@ function readMonths_(previous) {
       // La descarga de Meta manda: trae el desglose por edad y sexo y el enlace de vista previa de cada anuncio.
       // La pestana de Nexus solo entra cuando no hay descarga que leer (el mes recien abierto, antes de la primera
       // exportacion); al reves se perderian las vistas previas y el objetivo en las palabras de la exportacion.
-      entry.rows = aggregateRaw_(rawValues_(spreadsheetOf_(file)), spreadsheetOf_(file).getSpreadsheetTimeZone());
+      // Una hoja creada copiando la del mes anterior se trae su «Raw Data Report» vieja: si la descarga no tiene
+      // ni un dia del mes del archivo, no es la descarga de este mes y se lee la pestana de Nexus.
+      entry.rows = rowsOfMonth_(
+        aggregateRaw_(rawValues_(spreadsheetOf_(file)), spreadsheetOf_(file).getSpreadsheetTimeZone()),
+        key
+      );
     } catch (errorDescarga) {
       try {
         const nexus = nexusMonth_(spreadsheetOf_(file), key);
@@ -415,6 +420,17 @@ function readMonths_(previous) {
     return entry;
   });
   return { months, ignored };
+}
+
+// Los dias de la descarga que son del mes del archivo. Sin ninguno, la descarga es de otro mes (hoja copiada) y
+// vale menos que no tener descarga: el tablero mostraria las cifras del mes viejo con el nombre del nuevo.
+function rowsOfMonth_(rows, month) {
+  const dayIndex = OUTPUT_COLUMNS.indexOf('day');
+  const delMes = rows.filter(row => String(row[dayIndex]).indexOf(month + '-') === 0);
+  if (!delMes.length) {
+    throw new Error('La descarga de Meta no trae ningun dia de ' + month + ' (hoja copiada de otro mes).');
+  }
+  return delMes;
 }
 
 // Abrir la hoja es caro: una sola vez por archivo y barrido.
@@ -597,6 +613,17 @@ const NEXUS_OBJETIVOS = {
   OUTCOME_ENGAGEMENT: 'Interacción',
   OUTCOME_AWARENESS: 'Reconocimiento',
   OUTCOME_APP_PROMOTION: 'Promoción de la aplicación',
+  // Una campana creada antes de los «OUTCOME_*» conserva su objetivo heredado («Tráfico al perfil IG - Seguidores»
+  // llega como LINK_CLICKS). Sin traducir, el tablero no la reconoce y le arma un cuadro con el nombre crudo.
+  LINK_CLICKS: 'Tráfico',
+  CONVERSIONS: 'Conversiones',
+  POST_ENGAGEMENT: 'Interacción',
+  MESSAGES: 'Mensajes',
+  LEAD_GENERATION: 'Clientes potenciales',
+  PRODUCT_CATALOG_SALES: 'Ventas',
+  BRAND_AWARENESS: 'Reconocimiento',
+  REACH: 'Alcance',
+  VIDEO_VIEWS: 'Reproducciones de video',
 };
 const NEXUS_RESULTADOS = {
   'actions:offsite_conversion.fb_pixel_purchase': 'Compras en el sitio web',
@@ -607,7 +634,11 @@ const NEXUS_RESULTADOS = {
   'actions:landing_page_view': 'Visitas a la página de destino',
   'conversions:contact_website': 'Contactos en el sitio web',
   'video_thruplay_watched_actions:video_view': 'ThruPlay',
+  profile_visit_view: 'Visitas al perfil',
 };
+// Las unicas metricas que no pueden faltar en una fila: un cero en gasto, impresiones o alcance se lee como una
+// caida real del mes. Las demas (resultados, mensajes, compras, clics) vienen vacias cuando no hubo ninguno.
+const NEXUS_ESTRICTAS = ['spend', 'impressions', 'reach'];
 const NEXUS_REQUERIDAS = ['level', 'day', 'id', 'name', 'campaign', 'adset', 'spend', 'impressions',
   'inline_link_clicks', 'reach', 'objective', 'result_type', 'results', 'messages', 'purchases'];
 
@@ -641,7 +672,13 @@ function nexusMonth_(spreadsheet, month) {
     seen[key] = true;
     const numeric = name => {
       const value = row[name];
-      if (value === '' || value == null || !Number.isFinite(Number(value)) || Number(value) < 0) {
+      const vacia = value === '' || value == null;
+      // Meta deja la celda vacia cuando ese tipo de resultado no cuenta nada: una campana de visitas al perfil
+      // («profile_visit_view») no devuelve «results» ningun dia. Eso es un cero, no una extraccion incompleta, y
+      // antes tumbaba el mes entero. Gasto, impresiones y alcance si tienen que venir: en cero se leerian como
+      // una caida real, y para eso esta la revision de cabeceras (extended_fields) de mas arriba.
+      if (vacia && NEXUS_ESTRICTAS.indexOf(name) < 0) return 0;
+      if (vacia || !Number.isFinite(Number(value)) || Number(value) < 0) {
         throw new Error('Métrica Nexus no disponible: ' + name + '.');
       }
       return Number(value);
@@ -650,7 +687,9 @@ function nexusMonth_(spreadsheet, month) {
       day: row.day, campaign: row.campaign, adSet: row.adset, ad: row.name,
       objective: NEXUS_OBJETIVOS[row.objective] || row.objective,
       resultType: NEXUS_RESULTADOS[row.result_type] || row.result_type,
-      preview: '',
+      // Nexus trae el enlace de vista previa del anuncio (fb.me/...), igual que la descarga: sin el, el modulo
+      // Anuncios se queda sin «Vista previa» en los meses que salen de esta pestana.
+      preview: /^https:\/\//.test(String(row.preview || '').trim()) ? String(row.preview).trim() : '',
     };
     SUM_FIELDS.forEach(field => { out[field] = numeric(field === 'clicks' ? 'inline_link_clicks' : field); });
     rows.push(OUTPUT_COLUMNS.map(field => out[field]));
